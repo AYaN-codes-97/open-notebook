@@ -142,3 +142,7 @@ specs/
 .harness/
 
 .mcp.json
+
+# Local tooling / generated artifacts
+tmp_openapi.json
+speaches/.venv/
