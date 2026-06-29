@@ -105,15 +105,20 @@ async def check_database_health() -> dict:
 
     Returns:
         dict with 'status' ("online" | "offline") and optional 'error'
+
+    Note:
+        Uses a fresh connection each call; allow enough time for WS handshake
+        on slower hosts (especially Windows).
     """
     try:
-        # 2-second timeout for database health check
-        result = await asyncio.wait_for(repo_query("RETURN 1"), timeout=2.0)
+        # Cold WebSocket connect + signin + query often exceeds 2s on Windows;
+        # use a generous timeout so /api/config does not falsely report db offline.
+        result = await asyncio.wait_for(repo_query("RETURN 1"), timeout=10.0)
         if result:
             return {"status": "online"}
         return {"status": "offline", "error": "Empty result"}
     except asyncio.TimeoutError:
-        logger.warning("Database health check timed out after 2 seconds")
+        logger.warning("Database health check timed out after 10 seconds")
         return {"status": "offline", "error": "Health check timeout"}
     except Exception as e:
         logger.warning(f"Database health check failed: {e}")

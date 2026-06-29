@@ -22,6 +22,7 @@ export interface SourceListResponse {
   id: string
   title: string | null
   topics?: string[]                  // Make optional to match Python API
+  content_type?: 'document' | 'image'
   asset: {
     file_path?: string
     url?: string
@@ -99,7 +100,7 @@ export interface CreateSourceRequest {
   // New multi-notebook support
   notebooks?: string[]
   // Required fields
-  type: 'link' | 'upload' | 'text'
+  type: 'link' | 'upload' | 'text' | 'image'
   url?: string
   file_path?: string
   content?: string

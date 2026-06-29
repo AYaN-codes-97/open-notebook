@@ -15,12 +15,71 @@ from open_notebook.podcasts.models import (
     SpeakerProfile,
     _resolve_model_config,
 )
+from open_notebook.podcasts.runtime import apply_podcast_creator_turns_patch
+from open_notebook.podcasts.turns import estimate_tts_calls
+
+apply_podcast_creator_turns_patch()
 
 try:
     from podcast_creator import configure, create_podcast
 except ImportError as e:
     logger.error(f"Failed to import podcast_creator: {e}")
     raise ValueError("podcast_creator library not available")
+
+def _log_podcast_profile_config(
+    *,
+    episode_profile_name: str,
+    episode_speaker_config: str,
+    requested_speaker_profile: str | None,
+    speaker_profile_name: str,
+    outline_provider: str,
+    outline_model: str,
+    transcript_provider: str,
+    transcript_model: str,
+    tts_provider: str,
+    tts_model: str,
+    speakers: list,
+) -> None:
+    """Log resolved podcast profile wiring for debugging generation failures."""
+    if (
+        requested_speaker_profile
+        and requested_speaker_profile != episode_speaker_config
+    ):
+        logger.warning(
+            "Requested speaker_profile '{}' differs from episode profile link "
+            "speaker_config '{}'; using speaker_config from episode profile.",
+            requested_speaker_profile,
+            episode_speaker_config,
+        )
+
+    logger.info(
+        "Podcast profile wiring: episode_profile='{}' -> speaker_profile='{}' "
+        "(episode.speaker_config='{}')",
+        episode_profile_name,
+        speaker_profile_name,
+        episode_speaker_config,
+    )
+    logger.info(
+        "Resolved models: outline={}/{}, transcript={}/{}, tts={}/{}",
+        outline_provider,
+        outline_model,
+        transcript_provider,
+        transcript_model,
+        tts_provider,
+        tts_model,
+    )
+
+    for idx, speaker in enumerate(speakers, start=1):
+        speaker_dict = speaker if isinstance(speaker, dict) else speaker.model_dump()
+        voice_id = speaker_dict.get("voice_id", "")
+        speaker_tts_provider = speaker_dict.get("tts_provider") or tts_provider
+        logger.info(
+            "TTS speaker {}: name='{}', voice_id='{}', provider='{}'",
+            idx,
+            speaker_dict.get("name"),
+            voice_id,
+            speaker_tts_provider,
+        )
 
 
 def build_episode_output_dir(data_folder: str) -> tuple[str, Path]:
@@ -97,7 +156,19 @@ async def generate_podcast_command(
             )
 
         logger.info(f"Loaded episode profile: {episode_profile.name}")
+        logger.info(
+            f"Episode profile speaker_config link: {episode_profile.speaker_config}"
+        )
         logger.info(f"Loaded speaker profile: {speaker_profile.name}")
+        if (
+            input_data.speaker_profile
+            and input_data.speaker_profile != episode_profile.speaker_config
+        ):
+            logger.warning(
+                f"Request speaker_profile '{input_data.speaker_profile}' differs from "
+                f"episode profile speaker_config '{episode_profile.speaker_config}'; "
+                "generation uses speaker_config from the episode profile."
+            )
 
         # 2. Validate that model registry fields are populated
         if not episode_profile.outline_llm:
@@ -127,12 +198,27 @@ async def generate_podcast_command(
             await speaker_profile.resolve_tts_config()
         )
 
-        logger.info(
-            f"Resolved models - outline: {outline_provider}/{outline_model_name}, "
-            f"transcript: {transcript_provider}/{transcript_model_name}, "
-            f"tts: {tts_provider}/{tts_model_name}"
+        _log_podcast_profile_config(
+            episode_profile_name=episode_profile.name,
+            episode_speaker_config=episode_profile.speaker_config,
+            requested_speaker_profile=input_data.speaker_profile,
+            speaker_profile_name=speaker_profile.name,
+            outline_provider=outline_provider,
+            outline_model=outline_model_name,
+            transcript_provider=transcript_provider,
+            transcript_model=transcript_model_name,
+            tts_provider=tts_provider,
+            tts_model=tts_model_name,
+            speakers=speaker_profile.speakers,
         )
-
+        est_tts = estimate_tts_calls(episode_profile.num_segments)
+        logger.info(
+            "Estimated API calls: 1 outline LLM + {} transcript LLM + ~{} TTS "
+            "(num_segments={}; use 2 segments + short sizes for minimal TTS)",
+            episode_profile.num_segments,
+            est_tts,
+            episode_profile.num_segments,
+        )
         # 4. Load all profiles and configure podcast-creator
         episode_profiles = await repo_query("SELECT * FROM episode_profile")
         speaker_profiles = await repo_query("SELECT * FROM speaker_profile")
@@ -295,6 +381,11 @@ async def generate_podcast_command(
                 "\n\nNOTE: This error commonly occurs with GPT-5 models that use extended thinking. "
                 "The model may be putting all output inside <think> tags, leaving nothing to parse. "
                 "Try using gpt-4o, gpt-4o-mini, or gpt-4-turbo instead in your episode profile."
+            )
+        elif "voice with voice_id" in error_msg.lower() and "not found" in error_msg.lower():
+            error_msg += (
+                "\n\nNOTE: Check server logs for 'Podcast profile wiring' to see which "
+                "speaker profile and voice_id values were used."
             )
 
         raise RuntimeError(error_msg) from e

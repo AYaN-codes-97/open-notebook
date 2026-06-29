@@ -62,19 +62,19 @@ export const podcastsApi = {
 
   updateEpisodeProfile: async (profileId: string, payload: EpisodeProfileInput) => {
     const response = await apiClient.put<EpisodeProfile>(
-      `/episode-profiles/${profileId}`,
+      `/episode-profiles/${encodeURIComponent(profileId)}`,
       payload
     )
     return response.data
   },
 
   deleteEpisodeProfile: async (profileId: string) => {
-    await apiClient.delete(`/episode-profiles/${profileId}`)
+    await apiClient.delete(`/episode-profiles/${encodeURIComponent(profileId)}`)
   },
 
   duplicateEpisodeProfile: async (profileId: string) => {
     const response = await apiClient.post<EpisodeProfile>(
-      `/episode-profiles/${profileId}/duplicate`
+      `/episode-profiles/${encodeURIComponent(profileId)}/duplicate`
     )
     return response.data
   },

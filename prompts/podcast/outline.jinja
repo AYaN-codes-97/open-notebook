@@ -36,6 +36,9 @@ Please create an outline based on this briefing. Your outline should consist of 
 6. Ensure that the segments flow logically from one to the next.
 7. This is a whole podcast so no need to reintroduce speakers or topics on each segment. Segments are just markers for us to know to change the topics, nothing else.
 8. Include an introduction segment at the beginning and a conclusion or wrap-up segment at the end.
+{% if num_segments <= 2 %}
+9. SHORT PODCAST MODE: This episode has only {{ num_segments }} segments. Mark every segment `"size": "short"` to keep audio generation minimal.
+{% endif %}
 
 Format your outline using the following structure:
 

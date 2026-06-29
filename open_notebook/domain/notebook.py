@@ -289,9 +289,14 @@ class Source(ObjectModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
     table_name: ClassVar[str] = "source"
+    nullable_fields: ClassVar[set[str]] = {"content_type"}
     asset: Optional[Asset] = None
     title: Optional[str] = None
     topics: Optional[List[str]] = Field(default_factory=list)
+    content_type: Optional[str] = Field(
+        default="document",
+        description="document or image",
+    )
     full_text: Optional[str] = None
     command: Optional[Union[str, RecordID]] = Field(
         default=None, description="Link to surreal-commands processing job"
@@ -363,15 +368,25 @@ class Source(ObjectModel):
     ) -> Dict[str, Any]:
         insights_list = await self.get_insights()
         insights = [insight.model_dump() for insight in insights_list]
+        base: Dict[str, Any] = {
+            "id": self.id,
+            "title": self.title,
+            "content_type": self.content_type or "document",
+        }
+        if self.content_type == "image":
+            base["media_type"] = "image"
+            if self.asset and self.asset.file_path:
+                base["has_image_file"] = True
         if context_size == "long":
             return dict(
-                id=self.id,
-                title=self.title,
+                **base,
                 insights=insights,
                 full_text=self.full_text,
             )
         else:
-            return dict(id=self.id, title=self.title, insights=insights)
+            if self.content_type == "image" and self.full_text:
+                base["description"] = self.full_text
+            return dict(**base, insights=insights)
 
     async def get_embedded_chunks(self) -> int:
         try:
@@ -450,9 +465,7 @@ class Source(ObjectModel):
         except ValueError:
             raise
         except Exception as e:
-            logger.error(
-                f"Failed to submit embed_source job for source {self.id}: {e}"
-            )
+            logger.error(f"Failed to submit embed_source job for source {self.id}: {e}")
             logger.exception(e)
             raise DatabaseOperationError(e)
 

@@ -386,10 +386,10 @@ class TestEpisodeProfile:
     """Test suite for EpisodeProfile validation."""
 
     def test_episode_profile_segment_validation(self):
-        """Test segment count validation (3-20)."""
+        """Test segment count validation (2-20)."""
         # Test invalid - too few segments
         with pytest.raises(
-            ValidationError, match="Number of segments must be between 3 and 20"
+            ValidationError, match="Number of segments must be between 2 and 20"
         ):
             EpisodeProfile(
                 name="Test",
@@ -399,12 +399,25 @@ class TestEpisodeProfile:
                 transcript_provider="openai",
                 transcript_model="gpt-4",
                 default_briefing="Test briefing",
-                num_segments=2,
+                num_segments=1,
             )
+
+        # Test valid - minimal short podcast
+        minimal = EpisodeProfile(
+            name="Minimal",
+            speaker_config="default",
+            outline_provider="openai",
+            outline_model="gpt-4",
+            transcript_provider="openai",
+            transcript_model="gpt-4",
+            default_briefing="Test briefing",
+            num_segments=2,
+        )
+        assert minimal.num_segments == 2
 
         # Test invalid - too many segments
         with pytest.raises(
-            ValidationError, match="Number of segments must be between 3 and 20"
+            ValidationError, match="Number of segments must be between 2 and 20"
         ):
             EpisodeProfile(
                 name="Test",

@@ -288,7 +288,7 @@ class SourceCreate(BaseModel):
         None, description="List of notebook IDs to add the source to"
     )
     # Required fields
-    type: str = Field(..., description="Source type: link, upload, or text")
+    type: str = Field(..., description="Source type: link, upload, text, or image")
     url: Optional[str] = Field(None, description="URL for link type")
     file_path: Optional[str] = Field(None, description="File path for upload type")
     content: Optional[str] = Field(None, description="Text content for text type")
@@ -325,6 +325,11 @@ class SourceCreate(BaseModel):
         return self
 
 
+class ImageAnalyzeResponse(BaseModel):
+    description: str = Field(..., description="AI-generated image description")
+    suggested_title: str = Field(..., description="Suggested title for the source")
+
+
 class SourceUpdate(BaseModel):
     title: Optional[str] = Field(None, description="Source title")
     topics: Optional[List[str]] = Field(None, description="Source topics")
@@ -335,6 +340,7 @@ class SourceResponse(BaseModel):
     title: Optional[str]
     topics: Optional[List[str]]
     asset: Optional[AssetModel]
+    content_type: Optional[str] = "document"
     full_text: Optional[str]
     embedded: bool
     embedded_chunks: int
@@ -354,6 +360,7 @@ class SourceListResponse(BaseModel):
     title: Optional[str]
     topics: Optional[List[str]]
     asset: Optional[AssetModel]
+    content_type: Optional[str] = "document"
     embedded: bool  # Boolean flag indicating if source has embeddings
     embedded_chunks: int  # Number of embedded chunks
     insights_count: int
@@ -447,12 +454,8 @@ class SetApiKeyRequest(BaseModel):
     base_url: Optional[str] = Field(
         None, description="Base URL for URL-based providers (Ollama, OpenAI-compatible)"
     )
-    endpoint: Optional[str] = Field(
-        None, description="Endpoint URL for Azure OpenAI"
-    )
-    api_version: Optional[str] = Field(
-        None, description="API version for Azure OpenAI"
-    )
+    endpoint: Optional[str] = Field(None, description="Endpoint URL for Azure OpenAI")
+    api_version: Optional[str] = Field(None, description="API version for Azure OpenAI")
     endpoint_llm: Optional[str] = Field(
         None, description="Service-specific endpoint for LLM (Azure)"
     )

@@ -15,10 +15,11 @@
     <img src="docs/assets/hero.svg" alt="Logo">
   </a>
 
-  <h3 align="center">Open Notebook</h3>
+  <h3 align="center">Open Lens</h3>
 
   <p align="center">
-    An open source, privacy-focused alternative to Google's Notebook LM!
+    Channel-based research community — work in private, publish to channels, build on each other.
+    <br />Built on the open-source Open Notebook engine.
     <br /><strong>Join our <a href="https://discord.gg/37XJPXfz2w">Discord server</a> for help, to share workflow ideas, and suggest features!</strong>
     <br />
     <a href="https://www.open-notebook.ai"><strong>Checkout our website »</strong></a>

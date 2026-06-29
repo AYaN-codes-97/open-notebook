@@ -1,6 +1,16 @@
 import type { NextConfig } from "next";
+import path from "path";
+import { fileURLToPath } from "url";
+
+// Pin Turbopack root to the frontend app directory.
+// Without this, Next.js may pick C:\Users\ayanm\pnpm-lock.yaml as the workspace
+// root and fail to serve nested routes like /settings/api-keys in dev mode.
+const appDir = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
+  turbopack: {
+    root: appDir,
+  },
   // Enable standalone output for optimized Docker deployment
   output: "standalone",
 

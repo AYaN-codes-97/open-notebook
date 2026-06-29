@@ -20,6 +20,7 @@ from api.command_service import CommandService
 from api.models import (
     AssetModel,
     CreateSourceInsightRequest,
+    ImageAnalyzeResponse,
     InsightCreationResponse,
     SourceCreate,
     SourceInsightResponse,
@@ -29,6 +30,11 @@ from api.models import (
     SourceUpdate,
 )
 from commands.source_commands import SourceProcessingInput
+from open_notebook.ai.vision import (
+    ALLOWED_IMAGE_EXTENSIONS,
+    describe_image,
+    is_image_path,
+)
 from open_notebook.config import UPLOADS_FOLDER
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.notebook import Asset, Notebook, Source
@@ -36,6 +42,24 @@ from open_notebook.domain.transformation import Transformation
 from open_notebook.exceptions import InvalidInputError
 
 router = APIRouter()
+
+
+def _validate_image_upload(upload_file: UploadFile) -> None:
+    filename = upload_file.filename or ""
+    suffix = Path(filename).suffix.lower()
+    if suffix not in ALLOWED_IMAGE_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported image format. Use JPEG, PNG, GIF, WebP, or BMP.",
+        )
+
+
+def _content_type_for_row(row: dict) -> str:
+    return row.get("content_type") or "document"
+
+
+def _content_type_for_source(source: Source) -> str:
+    return source.content_type or "document"
 
 
 def generate_unique_filename(original_filename: str, upload_folder: str) -> str:
@@ -158,6 +182,39 @@ def parse_source_form_data(
     return source_data, file
 
 
+@router.post("/sources/analyze-image", response_model=ImageAnalyzeResponse)
+async def analyze_image(file: UploadFile = File(...)):
+    """Generate an AI description for an uploaded image (preview before publishing)."""
+    _validate_image_upload(file)
+    temp_path = None
+    try:
+        temp_path = await save_uploaded_file(file)
+        description, suggested_title = await describe_image(temp_path)
+        return ImageAnalyzeResponse(
+            description=description,
+            suggested_title=suggested_title,
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Image analysis failed: {e}")
+        if isinstance(e, InvalidInputError):
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        from open_notebook.exceptions import ConfigurationError, OpenNotebookError
+
+        if isinstance(e, (ConfigurationError, OpenNotebookError)):
+            raise HTTPException(status_code=422, detail=str(e)) from e
+        raise HTTPException(
+            status_code=500, detail=f"Image analysis failed: {e}"
+        ) from e
+    finally:
+        if temp_path:
+            try:
+                os.unlink(temp_path)
+            except Exception:
+                pass
+
+
 @router.get("/sources", response_model=List[SourceListResponse])
 async def get_sources(
     notebook_id: Optional[str] = Query(None, description="Filter by notebook ID"),
@@ -194,7 +251,7 @@ async def get_sources(
 
             # Query sources for specific notebook - include command field with FETCH
             query = f"""
-                SELECT id, asset, created, title, updated, topics, command,
+                SELECT id, asset, created, title, updated, topics, content_type, command,
                 (SELECT VALUE count() FROM source_insight WHERE source = $parent.id GROUP ALL)[0].count OR 0 AS insights_count,
                 (SELECT VALUE id FROM source_embedding WHERE source = $parent.id LIMIT 1) != [] AS embedded
                 FROM (select value in from reference where out=$notebook_id)
@@ -213,7 +270,7 @@ async def get_sources(
         else:
             # Query all sources - include command field with FETCH
             query = f"""
-                SELECT id, asset, created, title, updated, topics, command,
+                SELECT id, asset, created, title, updated, topics, content_type, command,
                 (SELECT VALUE count() FROM source_insight WHERE source = $parent.id GROUP ALL)[0].count OR 0 AS insights_count,
                 (SELECT VALUE id FROM source_embedding WHERE source = $parent.id LIMIT 1) != [] AS embedded
                 FROM source
@@ -258,6 +315,7 @@ async def get_sources(
                     id=row["id"],
                     title=row.get("title"),
                     topics=row.get("topics") or [],
+                    content_type=_content_type_for_row(row),
                     asset=AssetModel(
                         file_path=row["asset"].get("file_path")
                         if row.get("asset")
@@ -308,7 +366,7 @@ async def create_source(
                 )
 
         # Handle file upload if provided
-        if upload_file and source_data.type == "upload":
+        if upload_file and source_data.type in ("upload", "image"):
             try:
                 file_path = await save_uploaded_file(upload_file)
             except Exception as e:
@@ -350,10 +408,36 @@ async def create_source(
                     status_code=400, detail="Content is required for text type"
                 )
             content_state["content"] = source_data.content
+        elif source_data.type == "image":
+            if upload_file:
+                _validate_image_upload(upload_file)
+            final_file_path = file_path or source_data.file_path
+            if not final_file_path:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Image file is required for image type",
+                )
+            uploads_resolved = Path(UPLOADS_FOLDER).resolve()
+            file_resolved = Path(final_file_path).resolve()
+            if not str(file_resolved).startswith(str(uploads_resolved) + os.sep):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid file path: must be within the uploads directory",
+                )
+            if not source_data.content or not source_data.content.strip():
+                raise HTTPException(
+                    status_code=400,
+                    detail="Image description is required. Analyze or enter a caption before publishing.",
+                )
+            content_state["file_path"] = final_file_path
+            content_state["content"] = source_data.content
+            content_state["source_type"] = "image"
+            content_state["title"] = source_data.title
+            content_state["delete_source"] = source_data.delete_source
         else:
             raise HTTPException(
                 status_code=400,
-                detail="Invalid source type. Must be link, upload, or text",
+                detail="Invalid source type. Must be link, upload, text, or image",
             )
 
         # Validate transformations exist
@@ -374,7 +458,7 @@ async def create_source(
             # Persist asset before save so it's available for retry if processing fails
             if source_data.type == "link":
                 source_asset = Asset(url=source_data.url)
-            elif source_data.type == "upload":
+            elif source_data.type in ("upload", "image"):
                 source_asset = Asset(file_path=file_path or source_data.file_path)
             else:
                 source_asset = None
@@ -383,6 +467,7 @@ async def create_source(
                 title=source_data.title or "Processing...",
                 topics=[],
                 asset=source_asset,
+                content_type="image" if source_data.type == "image" else "document",
             )
             await source.save()
 
@@ -422,6 +507,7 @@ async def create_source(
                     id=source.id or "",
                     title=source.title,
                     topics=source.topics or [],
+                    content_type=_content_type_for_source(source),
                     asset=None,  # Will be populated after processing
                     full_text=None,  # Will be populated after processing
                     embedded=False,  # Will be updated after processing
@@ -522,6 +608,7 @@ async def create_source(
                     id=processed_source.id or "",
                     title=processed_source.title,
                     topics=processed_source.topics or [],
+                    content_type=_content_type_for_source(processed_source),
                     asset=AssetModel(
                         file_path=processed_source.asset.file_path
                         if processed_source.asset
@@ -658,6 +745,7 @@ async def get_source(source_id: str):
             id=source.id or "",
             title=source.title,
             topics=source.topics or [],
+            content_type=_content_type_for_source(source),
             asset=AssetModel(
                 file_path=source.asset.file_path if source.asset else None,
                 url=source.asset.url if source.asset else None,
@@ -702,10 +790,13 @@ async def download_source_file(source_id: str):
     """Download the original file associated with an uploaded source."""
     try:
         resolved_path, filename = await _resolve_source_file(source_id)
+        import mimetypes
+
+        media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
         return FileResponse(
             path=resolved_path,
             filename=filename,
-            media_type="application/octet-stream",
+            media_type=media_type,
         )
     except HTTPException:
         raise
@@ -797,6 +888,7 @@ async def update_source(source_id: str, source_update: SourceUpdate):
             id=source.id or "",
             title=source.title,
             topics=source.topics or [],
+            content_type=_content_type_for_source(source),
             asset=AssetModel(
                 file_path=source.asset.file_path if source.asset else None,
                 url=source.asset.url if source.asset else None,
@@ -910,6 +1002,7 @@ async def retry_source_processing(source_id: str):
                 id=source.id or "",
                 title=source.title,
                 topics=source.topics or [],
+                content_type=_content_type_for_source(source),
                 asset=AssetModel(
                     file_path=source.asset.file_path if source.asset else None,
                     url=source.asset.url if source.asset else None,

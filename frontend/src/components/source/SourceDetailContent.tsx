@@ -65,6 +65,7 @@ import { formatDistanceToNow } from 'date-fns'
 import { getDateLocale } from '@/lib/utils/date-locale'
 import { toast } from 'sonner'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { SourceImageThumbnail } from '@/components/sources/SourceImageThumbnail'
 import { SourceInsightDialog } from '@/components/source/SourceInsightDialog'
 import { NotebookAssociations } from '@/components/source/NotebookAssociations'
 
@@ -311,6 +312,7 @@ export function SourceDetailContent({
 
   const getSourceType = () => {
     if (!source) return 'unknown'
+    if (source.content_type === 'image') return 'image'
     if (source.asset?.url) return 'link'
     if (source.asset?.file_path) return 'file'
     return 'text'
@@ -518,6 +520,15 @@ export function SourceDetailContent({
                         </a>
                       </div>
                     )}
+                  </div>
+                )}
+                {source.content_type === 'image' && (
+                  <div className="mb-4 flex flex-col items-start gap-3">
+                    <SourceImageThumbnail
+                      sourceId={source.id}
+                      title={source.title}
+                      className="aspect-video w-full max-w-md min-h-48"
+                    />
                   </div>
                 )}
                 <div className="prose prose-sm prose-neutral dark:prose-invert max-w-none prose-headings:font-semibold prose-a:text-blue-600 prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-p:mb-4 prose-p:leading-7 prose-li:mb-2">

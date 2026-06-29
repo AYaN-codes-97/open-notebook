@@ -105,4 +105,14 @@ export const sourcesApi = {
       responseType: 'blob',
     })
   },
+
+  analyzeImage: async (file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    const response = await apiClient.post<{ description: string; suggested_title: string }>(
+      '/sources/analyze-image',
+      formData
+    )
+    return response.data
+  },
 }

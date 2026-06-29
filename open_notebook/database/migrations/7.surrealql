@@ -72,7 +72,8 @@ insert into episode_profile
                 transcript_provider: "openai",
                 transcript_model: "gpt-5-mini", 
                 default_briefing: "Create an educational explanation of the provided content. Break down complex concepts into digestible segments, use analogies and examples, and maintain an engaging teaching style.",
-                "num_segments":4            },
+                num_segments: 2
+            },
             {
                 name: "business_analysis",
                 description: "Business-focused analysis and discussion",

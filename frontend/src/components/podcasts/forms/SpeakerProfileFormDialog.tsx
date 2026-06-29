@@ -273,7 +273,7 @@ export function SpeakerProfileFormDialog({
                     <Input
                       id={`speaker-voice-${index}`}
                       {...register(`speakers.${index}.voice_id` as const)}
-                      placeholder="voice_123"
+                      placeholder={t('podcasts.voiceId')}
                       autoComplete="off"
                     />
                     {errors.speakers?.[index]?.voice_id ? (

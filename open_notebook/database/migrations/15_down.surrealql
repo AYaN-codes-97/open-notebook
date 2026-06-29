@@ -1,0 +1,2 @@
+-- Migration 15 rollback
+REMOVE FIELD IF EXISTS content_type ON TABLE source;

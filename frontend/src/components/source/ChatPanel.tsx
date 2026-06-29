@@ -20,7 +20,9 @@ import { ContextIndicator } from '@/components/common/ContextIndicator'
 import { SessionManager } from '@/components/source/SessionManager'
 import { MessageActions } from '@/components/source/MessageActions'
 import { convertReferencesToCompactMarkdown, createCompactReferenceLinkComponent } from '@/lib/utils/source-references'
+import { MessageImageCitations } from '@/components/chat/MessageImageCitations'
 import { useModalManager } from '@/lib/hooks/use-modal-manager'
+import { SourceListResponse } from '@/lib/types/api'
 import { toast } from 'sonner'
 import { useTranslation } from '@/lib/hooks/use-translation'
 
@@ -54,6 +56,8 @@ interface ChatPanelProps {
   notebookContextStats?: NotebookContextStats
   // Notebook ID for saving notes
   notebookId?: string
+  // Image source metadata for inline citation previews
+  sources?: SourceListResponse[]
 }
 
 export function ChatPanel({
@@ -73,7 +77,8 @@ export function ChatPanel({
   title,
   contextType = 'source',
   notebookContextStats,
-  notebookId
+  notebookId,
+  sources = [],
 }: ChatPanelProps) {
   const { t } = useTranslation()
   const chatInputId = useId()
@@ -198,10 +203,17 @@ export function ChatPanel({
                       }`}
                     >
                       {message.type === 'ai' ? (
-                        <AIMessageContent
-                          content={message.content}
-                          onReferenceClick={handleReferenceClick}
-                        />
+                        <>
+                          <AIMessageContent
+                            content={message.content}
+                            onReferenceClick={handleReferenceClick}
+                          />
+                          <MessageImageCitations
+                            content={message.content}
+                            sources={sources}
+                            onReferenceClick={handleReferenceClick}
+                          />
+                        </>
                       ) : (
                         <p className="text-sm break-all">{message.content}</p>
                       )}

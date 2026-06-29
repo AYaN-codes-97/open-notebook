@@ -27,6 +27,23 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 
 const MAX_BATCH_SIZE = 50
 
+function isImageUploadFile(file: File): boolean {
+  if (file.type.startsWith('image/')) {
+    return true
+  }
+  return /\.(jpe?g|png|gif|webp|bmp|tiff?|heic|heif|svg)$/i.test(file.name)
+}
+
+function getUploadFiles(file: CreateSourceFormData['file']): File[] {
+  if (!file) {
+    return []
+  }
+  if (file instanceof FileList) {
+    return Array.from(file)
+  }
+  return [file]
+}
+
 const createSourceSchema = z.object({
   type: z.enum(['link', 'upload', 'text']),
   title: z.string().optional(),
@@ -110,6 +127,7 @@ export function AddSourceDialog({
   // Batch-specific state
   const [urlValidationErrors, setUrlValidationErrors] = useState<{ url: string; line: number }[]>([])
   const [batchProgress, setBatchProgress] = useState<BatchProgress | null>(null)
+  const [isWebSearchPreview, setIsWebSearchPreview] = useState(false)
 
   // Cleanup timeouts to prevent memory leaks
   const timeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -210,6 +228,7 @@ export function AddSourceDialog({
   const isStepValid = (step: number): boolean => {
     switch (step) {
       case 1:
+        if (isWebSearchPreview) return false
         if (!selectedType) return false
         // Check batch size limit
         if (isOverLimit) return false
@@ -384,6 +403,14 @@ export function AddSourceDialog({
 
   // Form submission
   const onSubmit = async (data: CreateSourceFormData) => {
+    if (data.type === 'upload') {
+      const imageFiles = getUploadFiles(data.file).filter(isImageUploadFile)
+      if (imageFiles.length > 0) {
+        toast.error(t('sources.imageUploadNotSupported'))
+        return
+      }
+    }
+
     try {
       setProcessing(true)
 
@@ -436,6 +463,7 @@ export function AddSourceDialog({
     setSelectedNotebooks(defaultNotebookId ? [defaultNotebookId] : [])
     setUrlValidationErrors([])
     setBatchProgress(null)
+    setIsWebSearchPreview(false)
 
     // Reset to default transformations
     if (transformations.length > 0) {
@@ -559,6 +587,7 @@ export function AddSourceDialog({
                 errors={errors}
                 urlValidationErrors={urlValidationErrors}
                 onClearUrlErrors={handleClearUrlErrors}
+                onWebSearchPreviewChange={setIsWebSearchPreview}
               />
             )}
             

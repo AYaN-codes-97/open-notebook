@@ -10,10 +10,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Plus, FileText, Link2, ChevronDown, Loader2 } from 'lucide-react'
+import { Plus, FileText, Link2, ChevronDown, Loader2, ImageIcon } from 'lucide-react'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { EmptyState } from '@/components/common/EmptyState'
 import { AddSourceDialog } from '@/components/sources/AddSourceDialog'
+import { ImageSourceDialog } from '@/components/sources/ImageSourceDialog'
 import { AddExistingSourceDialog } from '@/components/sources/AddExistingSourceDialog'
 import { SourceCard } from '@/components/sources/SourceCard'
 import { useDeleteSource, useRetrySource, useRemoveSourceFromNotebook } from '@/lib/hooks/use-sources'
@@ -52,6 +53,7 @@ export function SourcesColumn({
   const { t } = useTranslation()
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [addDialogOpen, setAddDialogOpen] = useState(false)
+  const [imageDialogOpen, setImageDialogOpen] = useState(false)
   const [addExistingDialogOpen, setAddExistingDialogOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [sourceToDelete, setSourceToDelete] = useState<string | null>(null)
@@ -171,6 +173,10 @@ export function SourcesColumn({
                       <Plus className="h-4 w-4 mr-2" />
                       {t('sources.addSource')}
                     </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => { setDropdownOpen(false); setImageDialogOpen(true); }}>
+                      <ImageIcon className="h-4 w-4 mr-2" />
+                      {t('sources.addImage')}
+                    </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => { setDropdownOpen(false); setAddExistingDialogOpen(true); }}>
                       <Link2 className="h-4 w-4 mr-2" />
                       {t('sources.addExistingTitle')}
@@ -227,6 +233,12 @@ export function SourcesColumn({
       <AddSourceDialog
         open={addDialogOpen}
         onOpenChange={setAddDialogOpen}
+        defaultNotebookId={notebookId}
+      />
+
+      <ImageSourceDialog
+        open={imageDialogOpen}
+        onOpenChange={setImageDialogOpen}
         defaultNotebookId={notebookId}
       />
 

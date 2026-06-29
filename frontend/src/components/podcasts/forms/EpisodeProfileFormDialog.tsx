@@ -45,7 +45,7 @@ const episodeProfileSchema = (t: TFunction) => z.object({
   default_briefing: z.string().min(1, t('podcasts.defaultBriefingRequired') || 'Default briefing is required'),
   num_segments: z.number()
     .int(t('podcasts.segmentsInteger') || 'Must be an integer')
-    .min(3, t('podcasts.segmentsMin') || 'At least 3 segments')
+    .min(2, t('podcasts.segmentsMin') || 'At least 2 segments')
     .max(20, t('podcasts.segmentsMax') || 'Maximum 20 segments'),
 })
 
@@ -176,7 +176,7 @@ export function EpisodeProfileFormDialog({
               <Input
                 id="num_segments"
                 type="number"
-                min={3}
+                min={2}
                 max={20}
                 {...register('num_segments', { valueAsNumber: true })}
                 autoComplete="off"

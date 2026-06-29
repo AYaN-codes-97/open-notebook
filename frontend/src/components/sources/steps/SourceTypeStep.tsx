@@ -1,8 +1,8 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Control, FieldErrors, UseFormRegister, UseFormSetValue, useWatch } from "react-hook-form"
-import { FileIcon, LinkIcon, FileTextIcon } from "lucide-react"
+import { FileIcon, GlobeIcon, LinkIcon, FileTextIcon, SearchIcon } from "lucide-react"
 import { useTranslation } from "@/lib/hooks/use-translation"
 import { FormSection } from "@/components/ui/form-section"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -65,6 +65,8 @@ export function parseAndValidateUrls(text: string): {
 
 import type { TFunction } from 'i18next'
 
+type SourceTab = 'link' | 'upload' | 'text' | 'web_search'
+
 const getSourceTypes = (t: TFunction) => [
   {
     value: 'link' as const,
@@ -84,6 +86,13 @@ const getSourceTypes = (t: TFunction) => [
     icon: FileTextIcon,
     description: t('sources.processDescription'),
   },
+  {
+    value: 'web_search' as const,
+    label: t('sources.webSearch'),
+    icon: GlobeIcon,
+    description: t('sources.webSearchDescription'),
+    comingSoon: true,
+  },
 ]
 
 interface SourceTypeStepProps {
@@ -93,14 +102,34 @@ interface SourceTypeStepProps {
   errors: FieldErrors<CreateSourceFormData>
   urlValidationErrors?: { url: string; line: number }[]
   onClearUrlErrors?: () => void
+  onWebSearchPreviewChange?: (active: boolean) => void
 }
 
 const MAX_BATCH_SIZE = 50
 
-export function SourceTypeStep({ control, register, setValue, errors, urlValidationErrors, onClearUrlErrors }: SourceTypeStepProps) {
+export function SourceTypeStep({
+  control,
+  register,
+  setValue,
+  errors,
+  urlValidationErrors,
+  onClearUrlErrors,
+  onWebSearchPreviewChange,
+}: SourceTypeStepProps) {
   const { t } = useTranslation()
   // Watch the selected type and inputs to detect batch mode
   const selectedType = useWatch({ control, name: 'type' })
+  const [activeTab, setActiveTab] = useState<SourceTab>(selectedType || 'link')
+
+  useEffect(() => {
+    if (selectedType && activeTab !== 'web_search') {
+      setActiveTab(selectedType)
+    }
+  }, [selectedType, activeTab])
+
+  useEffect(() => {
+    onWebSearchPreviewChange?.(activeTab === 'web_search')
+  }, [activeTab, onWebSearchPreviewChange])
   const urlInput = useWatch({ control, name: 'url' })
   const fileInput = useWatch({ control, name: 'file' })
 
@@ -163,18 +192,36 @@ export function SourceTypeStep({ control, register, setValue, errors, urlValidat
           control={control}
           name="type"
           render={({ field }) => (
-            <Tabs 
-              value={field.value || ''} 
-              onValueChange={(value) => field.onChange(value as 'link' | 'upload' | 'text')}
+            <Tabs
+              value={activeTab}
+              onValueChange={(value) => {
+                const tab = value as SourceTab
+                setActiveTab(tab)
+                if (tab !== 'web_search') {
+                  field.onChange(tab)
+                }
+              }}
               className="w-full"
             >
-              <TabsList className="grid w-full grid-cols-3">
+              <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
                 {getSourceTypes(t).map((type) => {
                   const Icon = type.icon
                   return (
-                    <TabsTrigger key={type.value} value={type.value} className="gap-2">
-                      <Icon className="h-4 w-4" />
-                      {type.label}
+                    <TabsTrigger
+                      key={type.value}
+                      value={type.value}
+                      className="gap-1.5 px-2 py-2 text-xs sm:gap-2 sm:px-3 sm:text-sm"
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{type.label}</span>
+                      {'comingSoon' in type && type.comingSoon && (
+                        <Badge
+                          variant="secondary"
+                          className="hidden px-1.5 py-0 text-[10px] font-normal leading-tight sm:inline-flex"
+                        >
+                          {t('sources.webSearchComingSoon')}
+                        </Badge>
+                      )}
                     </TabsTrigger>
                   )
                 })}
@@ -182,9 +229,29 @@ export function SourceTypeStep({ control, register, setValue, errors, urlValidat
               
               {getSourceTypes(t).map((type) => (
                 <TabsContent key={type.value} value={type.value} className="mt-4">
-                  <p className="text-sm text-muted-foreground mb-4">{type.description}</p>
+                  <p className="mb-4 text-sm text-muted-foreground">{type.description}</p>
                   
                   {/* Type-specific fields */}
+                  {type.value === 'web_search' && (
+                    <div
+                      className="flex flex-col items-center rounded-lg border border-dashed border-border bg-muted/30 px-6 py-10 text-center"
+                      aria-label={t('sources.webSearchComingSoon')}
+                    >
+                      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+                        <SearchIcon className="h-6 w-6 text-muted-foreground" />
+                      </div>
+                      <Badge variant="secondary" className="mb-3">
+                        {t('sources.webSearchComingSoon')}
+                      </Badge>
+                      <p className="max-w-md text-sm text-muted-foreground">
+                        {t('sources.webSearchComingSoonDesc')}
+                      </p>
+                      <p className="mt-4 max-w-md text-xs text-muted-foreground">
+                        {t('sources.webSearchComingSoonHint')}
+                      </p>
+                    </div>
+                  )}
+
                   {type.value === 'link' && (
                     <div>
                       <div className="flex items-center justify-between mb-2">
@@ -250,7 +317,7 @@ export function SourceTypeStep({ control, register, setValue, errors, urlValidat
                         type="file"
                         multiple
                         {...register('file')}
-                        accept=".pdf,.doc,.docx,.pptx,.ppt,.xlsx,.xls,.txt,.md,.epub,.mp4,.avi,.mov,.wmv,.mp3,.wav,.m4a,.aac,.jpg,.jpeg,.png,.tiff,.zip,.tar,.gz,.html"
+                        accept=".pdf,.doc,.docx,.pptx,.ppt,.xlsx,.xls,.txt,.md,.epub,.mp4,.avi,.mov,.wmv,.mp3,.wav,.m4a,.aac,.zip,.tar,.gz,.html"
                       />
                       <p className="text-xs text-muted-foreground mt-1">
                         {t('sources.selectMultipleFilesHint')}
@@ -274,6 +341,9 @@ export function SourceTypeStep({ control, register, setValue, errors, urlValidat
                       {errors.file && (
                         <p className="text-sm text-destructive mt-1">{errors.file.message}</p>
                       )}
+                      <p className="text-sm text-muted-foreground mt-2">
+                        {t('sources.uploadImagesHint')}
+                      </p>
                       {isOverLimit && selectedType === 'upload' && (
                         <p className="text-sm text-destructive mt-1">
                           {t('sources.maxFilesAllowed').replace('{count}', MAX_BATCH_SIZE.toString())}
@@ -314,8 +384,8 @@ export function SourceTypeStep({ control, register, setValue, errors, urlValidat
         )}
       </FormSection>
 
-      {/* Hide title field in batch mode - titles will be auto-generated */}
-      {!isBatchMode && (
+      {/* Hide title field in batch mode or web search preview - titles will be auto-generated */}
+      {!isBatchMode && activeTab !== 'web_search' && (
         <FormSection
           htmlFor="source-title"
           title={selectedType === 'text' ? `${t('common.title')} *` : `${t('common.title')} (${t('common.optional')})`}

@@ -62,8 +62,11 @@ Follow these format requirements strictly:
    - Use ONLY the speaker name "{{ speaker_names[0] }}" for all dialogue entries.
    - Do NOT create or invent any additional speakers.
    - Stick to the segment, do not go further than what's requested. Other agents will do the rest of the podcast.
-   - The transcript must have at least {{ turns }} dialogue segments from the speaker.
+   - The transcript must have exactly {{ turns }} dialogue segments from the speaker (no more than {{ turns }}).
    - The speaker should present the content in an engaging, educational manner.
+{% if num_segments is defined and num_segments <= 2 %}
+   - SHORT PODCAST MODE: Keep each dialogue line brief (1-3 sentences). Do not exceed {{ turns }} entries.
+{% endif %}
 {% else %}
 Follow these format requirements strictly:
    - Use the actual speaker names ({{ speaker_names|join(', ') }}) to denote speakers.

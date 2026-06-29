@@ -82,8 +82,8 @@ class EpisodeProfile(ObjectModel):
     @field_validator("num_segments")
     @classmethod
     def validate_segments(cls, v):
-        if not 3 <= v <= 20:
-            raise ValueError("Number of segments must be between 3 and 20")
+        if not 2 <= v <= 20:
+            raise ValueError("Number of segments must be between 2 and 20")
         return v
 
     def _prepare_save_data(self) -> dict:

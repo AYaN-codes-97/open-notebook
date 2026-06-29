@@ -120,9 +120,18 @@ async def create_episode_profile(profile_data: EpisodeProfileCreate):
         return _profile_to_response(profile)
 
     except Exception as e:
-        logger.error(f"Failed to create episode profile: {e}")
+        error_msg = str(e)
+        if "idx_episode_profile_name" in error_msg and "already contains" in error_msg:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"Episode profile '{profile_data.name}' already exists. "
+                    "Edit the existing profile instead of creating a new one."
+                ),
+            )
+        logger.exception(f"Failed to create episode profile: {e}")
         raise HTTPException(
-            status_code=500, detail="Failed to create episode profile"
+            status_code=500, detail=f"Failed to create episode profile: {e}"
         )
 
 
@@ -156,9 +165,9 @@ async def update_episode_profile(profile_id: str, profile_data: EpisodeProfileCr
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Failed to update episode profile: {e}")
+        logger.exception(f"Failed to update episode profile {profile_id}: {e}")
         raise HTTPException(
-            status_code=500, detail="Failed to update episode profile"
+            status_code=500, detail=f"Failed to update episode profile: {e}"
         )
 
 

@@ -32,6 +32,24 @@ class TransformationState(TypedDict):
 
 
 async def content_process(state: SourceState) -> dict:
+    content_state: Dict[str, Any] = state["content_state"]  # type: ignore[assignment]
+
+    if content_state.get("source_type") == "image":
+        from content_core.common import ProcessSourceState
+
+        description = (content_state.get("content") or "").strip()
+        if not description:
+            raise ValueError(
+                "Image source requires a description. "
+                "Provide a caption or generate one before publishing."
+            )
+        processed_state = ProcessSourceState(
+            file_path=content_state.get("file_path"),
+            content=description,
+            title=content_state.get("title"),
+        )
+        return {"content_state": processed_state}
+
     content_settings = ContentSettings(
         default_content_processing_engine_doc="auto",
         default_content_processing_engine_url="auto",
@@ -49,7 +67,7 @@ async def content_process(state: SourceState) -> dict:
             "ja",
         ],
     )
-    content_state: Dict[str, Any] = state["content_state"]  # type: ignore[assignment]
+    content_state = state["content_state"]  # type: ignore[assignment]
 
     content_state["url_engine"] = (
         content_settings.default_content_processing_engine_url or "auto"
@@ -106,7 +124,17 @@ async def save_source(state: SourceState) -> dict:
     source.asset = Asset(url=content_state.url, file_path=content_state.file_path)
     source.full_text = content_state.content
 
-    # Preserve user-set title; only overwrite placeholder or empty titles
+    raw_content_state = state.get("content_state")
+    if (
+        isinstance(raw_content_state, dict)
+        and raw_content_state.get("source_type") == "image"
+    ):
+        source.content_type = "image"
+    elif source.asset and source.asset.file_path:
+        from open_notebook.ai.vision import is_image_path
+
+        if is_image_path(source.asset.file_path):
+            source.content_type = "image"
     if content_state.title and (not source.title or source.title == "Processing..."):
         source.title = content_state.title
 

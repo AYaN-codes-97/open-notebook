@@ -92,6 +92,14 @@ class PodcastService:
                 logger.error(f"Failed to import podcast commands: {import_err}")
                 raise ValueError("Podcast commands not available")
 
+            logger.info(
+                "Submitting podcast job: episode_profile='{}', speaker_profile='{}', "
+                "episode_name='{}'",
+                episode_profile_name,
+                speaker_profile_name,
+                episode_name,
+            )
+
             # Submit command to surreal-commands
             job_id = submit_command("open_notebook", "generate_podcast", command_args)
 

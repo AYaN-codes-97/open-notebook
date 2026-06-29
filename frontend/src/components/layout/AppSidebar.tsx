@@ -29,8 +29,12 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 import { Separator } from '@/components/ui/separator'
 import {
   Book,
+  Compass,
+  Layers,
+  MapPin,
   Search,
   Mic,
+  User,
   Bot,
   Shuffle,
   Settings,
@@ -38,6 +42,7 @@ import {
   ChevronLeft,
   Menu,
   FileText,
+  ImageIcon,
   Plus,
   Wrench,
   Command,
@@ -45,21 +50,20 @@ import {
 
 const getNavigation = (t: TFunction) => [
   {
-    title: t('navigation.collect'),
+    title: t('navigation.explore'),
     items: [
-      { name: t('navigation.sources'), href: '/sources', icon: FileText },
+      { name: t('navigation.discover'), href: '/discover', icon: Compass },
+      { name: t('navigation.channels'), href: '/channels', icon: Layers },
+      { name: t('navigation.civicLens'), href: '/channels/civic', icon: MapPin },
     ],
   },
   {
-    title: t('navigation.process'),
+    title: t('navigation.you'),
     items: [
+      { name: t('navigation.workspace'), href: '/you', icon: User },
+      { name: t('navigation.sources'), href: '/sources', icon: FileText },
       { name: t('navigation.notebooks'), href: '/notebooks', icon: Book },
       { name: t('navigation.askAndSearch'), href: '/search', icon: Search },
-    ],
-  },
-  {
-    title: t('navigation.create'),
-    items: [
       { name: t('navigation.podcasts'), href: '/podcasts', icon: Mic },
     ],
   },
@@ -74,7 +78,7 @@ const getNavigation = (t: TFunction) => [
   },
 ] as const
 
-type CreateTarget = 'source' | 'notebook' | 'podcast'
+type CreateTarget = 'source' | 'image' | 'notebook' | 'podcast'
 
 export function AppSidebar() {
   const { t } = useTranslation()
@@ -82,7 +86,7 @@ export function AppSidebar() {
   const pathname = usePathname()
   const { logout } = useAuth()
   const { isCollapsed, toggleCollapse } = useSidebarStore()
-  const { openSourceDialog, openNotebookDialog, openPodcastDialog } = useCreateDialogs()
+  const { openSourceDialog, openImageDialog, openNotebookDialog, openPodcastDialog } = useCreateDialogs()
 
   const [createMenuOpen, setCreateMenuOpen] = useState(false)
   const [isMac, setIsMac] = useState(true) // Default to Mac for SSR
@@ -97,6 +101,8 @@ export function AppSidebar() {
 
     if (target === 'source') {
       openSourceDialog()
+    } else if (target === 'image') {
+      openImageDialog()
     } else if (target === 'notebook') {
       openNotebookDialog()
     } else if (target === 'podcast') {
@@ -122,7 +128,7 @@ export function AppSidebar() {
             <div className="relative flex items-center justify-center w-full">
               <Image
                 src="/logo.svg"
-                alt="Open Notebook"
+                alt="Open Lens"
                 width={32}
                 height={32}
                 className="transition-opacity group-hover:opacity-0"
@@ -215,6 +221,16 @@ export function AppSidebar() {
                 >
                    <FileText className="h-4 w-4" />
                   {t('common.source')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={(event) => {
+                    event.preventDefault()
+                    handleCreateSelection('image')
+                  }}
+                  className="gap-2"
+                >
+                   <ImageIcon className="h-4 w-4" />
+                  {t('sources.addImage')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={(event) => {
